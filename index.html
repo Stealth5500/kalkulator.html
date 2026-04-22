@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kalkulator // Gavin</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Bricolage+Grotesque:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :root {
+    --bg: #f4f1ea;
+    --ink: #1a1a1a;
+    --accent: #ff5722;
+    --accent-2: #ffd60a;
+    --soft: #ffffff;
+    --shadow: 6px 6px 0 var(--ink);
+    --shadow-sm: 3px 3px 0 var(--ink);
+  }
+
+  html, body {
+    height: 100%;
+    overflow-x: hidden;
+  }
+
+  body {
+    background: var(--bg);
+    background-image: 
+      radial-gradient(circle at 1px 1px, #1a1a1a15 1px, transparent 0);
+    background-size: 24px 24px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .layout {
+    width: 100%;
+    max-width: 380px;
+    position: relative;
+  }
+
+  /* Header dekoratif */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 18px;
+    padding: 0 4px;
+  }
+
+  .brand {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-weight: 800;
+    font-size: 22px;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  .brand span {
+    background: var(--accent);
+    color: var(--soft);
+    padding: 2px 8px;
+    display: inline-block;
+    transform: rotate(-2deg);
+  }
+
+  .meta {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    text-align: right;
+    line-height: 1.5;
+    opacity: 0.7;
+  }
+
+  /* Container utama kalkulator */
+  .calc {
+    background: var(--soft);
+    border: 3px solid var(--ink);
+    box-shadow: var(--shadow);
+    padding: 20px;
+    position: relative;
+  }
+
+  /* Sticker dekoratif */
+  .sticker {
+    position: absolute;
+    top: -14px;
+    right: 18px;
+    background: var(--accent-2);
+    border: 2px solid var(--ink);
+    padding: 4px 10px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    transform: rotate(4deg);
+    text-transform: uppercase;
+  }
+
+  /* Display layar */
+  .display {
+    background: var(--ink);
+    color: var(--bg);
+    padding: 20px 18px 16px;
+    border: 2px solid var(--ink);
+    margin-bottom: 16px;
+    text-align: right;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .display::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 100%;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent 0,
+      transparent 2px,
+      rgba(255,255,255,0.02) 2px,
+      rgba(255,255,255,0.02) 4px
+    );
+    pointer-events: none;
+  }
+
+  .history {
+    font-size: 13px;
+    opacity: 0.5;
+    height: 18px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .result {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-weight: 800;
+    font-size: 42px;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    margin-top: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Grid tombol */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  .btn {
+    background: var(--soft);
+    border: 2px solid var(--ink);
+    box-shadow: var(--shadow-sm);
+    padding: 16px 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 18px;
+    color: var(--ink);
+    cursor: pointer;
+    transition: all 0.08s ease;
+    user-select: none;
+    position: relative;
+  }
+
+  .btn:hover {
+    transform: translate(1px, 1px);
+    box-shadow: 2px 2px 0 var(--ink);
+  }
+
+  .btn:active {
+    transform: translate(3px, 3px);
+    box-shadow: 0 0 0 var(--ink);
+  }
+
+  .btn.op {
+    background: var(--ink);
+    color: var(--bg);
+  }
+
+  .btn.equals {
+    background: var(--accent);
+    color: var(--soft);
+    grid-column: span 2;
+  }
+
+  .btn.func {
+    background: var(--accent-2);
+  }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    margin-top: 20px;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    opacity: 0.6;
+  }
+
+  .footer span {
+    background: var(--ink);
+    color: var(--bg);
+    padding: 1px 6px;
+    margin: 0 4px;
+  }
+
+  /* Animasi saat tombol ditekan */
+  .btn.pressed {
+    animation: pulse 0.15s ease;
+  }
+
+  @keyframes pulse {
+    0% { transform: translate(3px, 3px); }
+    100% { transform: translate(0, 0); }
+  }
+
+  /* Responsive untuk layar kecil */
+  @media (max-width: 360px) {
+    .result { font-size: 36px; }
+    .btn { padding: 14px 0; font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <header class="header">
+    <div class="brand">
+      <span>CALC</span><br>
+      .v1
+    </div>
+    <div class="meta">
+      ITENAS · 2026<br>
+      Teknik Elektro
+    </div>
+  </header>
+
+  <div class="calc">
+    <div class="sticker">★ Made in JS</div>
+
+    <div class="display">
+      <div class="history" id="history">&nbsp;</div>
+      <div class="result" id="result">0</div>
+    </div>
+
+    <div class="grid">
+      <button class="btn func" data-action="clear">AC</button>
+      <button class="btn func" data-action="delete">⌫</button>
+      <button class="btn func" data-action="percent">%</button>
+      <button class="btn op" data-op="/">÷</button>
+
+      <button class="btn" data-num="7">7</button>
+      <button class="btn" data-num="8">8</button>
+      <button class="btn" data-num="9">9</button>
+      <button class="btn op" data-op="*">×</button>
+
+      <button class="btn" data-num="4">4</button>
+      <button class="btn" data-num="5">5</button>
+      <button class="btn" data-num="6">6</button>
+      <button class="btn op" data-op="-">−</button>
+
+      <button class="btn" data-num="1">1</button>
+      <button class="btn" data-num="2">2</button>
+      <button class="btn" data-num="3">3</button>
+      <button class="btn op" data-op="+">+</button>
+
+      <button class="btn" data-num="0">0</button>
+      <button class="btn" data-num=".">.</button>
+      <button class="btn equals" data-action="equals">=</button>
+    </div>
+  </div>
+
+  <div class="footer">
+    Press <span>AC</span> to reset · <span>⌫</span> to undo
+  </div>
+
+</div>
+
+<script>
+  const result = document.getElementById('result');
+  const history = document.getElementById('history');
+
+  let current = '0';
+  let previous = '';
+  let operator = null;
+  let shouldReset = false;
+
+  function updateDisplay() {
+    // Format angka biar tidak terlalu panjang
+    let display = current;
+    if (display.length > 12) {
+      display = parseFloat(display).toExponential(6);
+    }
+    result.textContent = display;
+  }
+
+  function appendNumber(num) {
+    if (shouldReset) {
+      current = '';
+      shouldReset = false;
+    }
+    if (num === '.' && current.includes('.')) return;
+    if (current === '0' && num !== '.') {
+      current = num;
+    } else {
+      current += num;
+    }
+    updateDisplay();
+  }
+
+  function setOperator(op) {
+    if (operator !== null && !shouldReset) {
+      calculate();
+    }
+    previous = current;
+    operator = op;
+    shouldReset = true;
+    
+    const opSymbol = { '+': '+', '-': '−', '*': '×', '/': '÷' }[op];
+    history.textContent = `${previous} ${opSymbol}`;
+  }
+
+  function calculate() {
+    if (operator === null || shouldReset) return;
+    
+    const a = parseFloat(previous);
+    const b = parseFloat(current);
+    let res;
+    
+    switch (operator) {
+      case '+': res = a + b; break;
+      case '-': res = a - b; break;
+      case '*': res = a * b; break;
+      case '/': 
+        if (b === 0) {
+          current = 'Error';
+          history.textContent = 'Tidak bisa bagi 0';
+          operator = null;
+          shouldReset = true;
+          updateDisplay();
+          return;
+        }
+        res = a / b; 
+        break;
+    }
+    
+    // Bulatkan untuk hindari floating point issues
+    res = Math.round(res * 1e10) / 1e10;
+    
+    const opSymbol = { '+': '+', '-': '−', '*': '×', '/': '÷' }[operator];
+    history.textContent = `${previous} ${opSymbol} ${current} =`;
+    
+    current = res.toString();
+    operator = null;
+    shouldReset = true;
+    updateDisplay();
+  }
+
+  function clearAll() {
+    current = '0';
+    previous = '';
+    operator = null;
+    shouldReset = false;
+    history.innerHTML = '&nbsp;';
+    updateDisplay();
+  }
+
+  function deleteLast() {
+    if (current === 'Error' || shouldReset) {
+      clearAll();
+      return;
+    }
+    current = current.slice(0, -1);
+    if (current === '' || current === '-') current = '0';
+    updateDisplay();
+  }
+
+  function percent() {
+    current = (parseFloat(current) / 100).toString();
+    updateDisplay();
+  }
+
+  // Event listener untuk semua tombol
+  document.querySelectorAll('.btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      btn.classList.add('pressed');
+      setTimeout(() => btn.classList.remove('pressed'), 150);
+
+      if (btn.dataset.num) {
+        if (current === 'Error') clearAll();
+        appendNumber(btn.dataset.num);
+      } else if (btn.dataset.op) {
+        if (current === 'Error') return;
+        setOperator(btn.dataset.op);
+      } else if (btn.dataset.action) {
+        switch (btn.dataset.action) {
+          case 'clear': clearAll(); break;
+          case 'delete': deleteLast(); break;
+          case 'percent': percent(); break;
+          case 'equals': calculate(); break;
+        }
+      }
+    });
+  });
+
+  // Keyboard support
+  document.addEventListener('keydown', (e) => {
+    if (e.key >= '0' && e.key <= '9') appendNumber(e.key);
+    else if (e.key === '.') appendNumber('.');
+    else if (['+', '-', '*', '/'].includes(e.key)) setOperator(e.key);
+    else if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); calculate(); }
+    else if (e.key === 'Backspace') deleteLast();
+    else if (e.key === 'Escape') clearAll();
+    else if (e.key === '%') percent();
+  });
+</script>
+
+</body>
+</html>
