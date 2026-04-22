@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<!--
+  ╔══════════════════════════════════════════════════════════════════════╗
+  ║                        kalkulator.html                              ║
+  ║          A static, single-file calculator built with HTML,          ║
+  ║          CSS, and vanilla JavaScript — no dependencies needed.      ║
+  ║                                                                     ║
+  ║  Built with the assistance of Claude (Anthropic).                   ║
+  ╚══════════════════════════════════════════════════════════════════════╝
+
+  HOW TO USE:
+    Simply open this file in any modern web browser. No server, no build
+    step, no installation required. The entire application lives in this
+    one HTML file.
+
+  FEATURES:
+    • Basic arithmetic: addition (+), subtraction (−), multiplication (×),
+      division (÷)
+    • Percentage (%) operator
+    • Toggle sign (+/−) button
+    • Decimal-point support
+    • Keyboard input support (digits, operators, Enter, Backspace, Escape)
+    • Overflow-safe display (long results scroll horizontally)
+    • Division-by-zero guard
+    • Clean responsive layout that fits any screen width
+
+  CODE STYLE NOTE ("verbose"):
+    Every section of this file is intentionally over-commented so that a
+    reader with no prior HTML/CSS/JS experience can follow along step by
+    step. This verbose style was part of the original design brief and
+    mirrors the explanations Claude provided during the building process.
+-->
+<html lang="en">
+<head>
+  <!-- ─── Meta & Title ─────────────────────────────────────────────── -->
+  <meta charset="UTF-8" />
+  <!-- viewport meta tag ensures the layout scales correctly on mobile -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kalkulator</title>
+
+  <!-- ─── Embedded Stylesheet ──────────────────────────────────────── -->
+  <style>
+    /*
+      ── Reset / Base ────────────────────────────────────────────────
+      Remove default browser margin and padding, then use border-box
+      sizing so padding/border are included in element dimensions.
+    */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    /*
+      ── Page Background ─────────────────────────────────────────────
+      A soft dark gradient gives the page a modern look without
+      needing any image assets.
+    */
+    body {
+      min-height: 100vh;                 /* fill the whole viewport */
+      display: flex;                     /* center the calculator… */
+      align-items: center;               /* …vertically…           */
+      justify-content: center;           /* …and horizontally      */
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    /*
+      ── Calculator Shell ─────────────────────────────────────────────
+      The outer container that wraps both the display and the button
+      grid. A subtle box-shadow lifts it off the background.
+    */
+    .calculator {
+      background: #1e1e1e;
+      border-radius: 20px;
+      box-shadow:
+        0 25px 60px rgba(0, 0, 0, 0.6),
+        0  5px 20px rgba(0, 0, 0, 0.4);
+      padding: 24px;
+      width: 320px;                      /* fixed width keeps button sizes consistent */
+      user-select: none;                 /* prevent accidental text selection on click */
+    }
+
+    /*
+      ── Display Area ────────────────────────────────────────────────
+      The display has two lines:
+        1. .expression – shows the ongoing expression (smaller text)
+        2. .current    – shows the current value or result (large text)
+    */
+    .display {
+      background: #111;
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 16px;
+      text-align: right;                 /* numbers are right-aligned by convention */
+      overflow: hidden;                  /* clip anything that overflows */
+    }
+
+    /* The "history" line above the main number */
+    .display .expression {
+      color: #888;
+      font-size: 14px;
+      min-height: 20px;
+      overflow-x: auto;                  /* allow horizontal scroll for long expressions */
+      white-space: nowrap;
+    }
+
+    /* The large current-value line */
+    .display .current {
+      color: #fff;
+      font-size: 42px;
+      font-weight: 300;
+      overflow-x: auto;                  /* same scroll treatment for very long numbers */
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+
+    /*
+      ── Button Grid ─────────────────────────────────────────────────
+      CSS Grid with four equal columns. Each row contains four buttons.
+      The gap between buttons is consistent both vertically and
+      horizontally.
+    */
+    .buttons {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);   /* 4 equal columns */
+      gap: 10px;                               /* space between every cell */
+    }
+
+    /*
+      ── Base Button Style ───────────────────────────────────────────
+      All buttons share these foundational styles. Specific button
+      categories (function, operator, equals, zero) override individual
+      properties below.
+    */
+    button {
+      border: none;                      /* remove default browser border */
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 20px;
+      font-weight: 500;
+      height: 64px;
+      outline: none;                     /* we use box-shadow for focus instead */
+      transition:
+        background 0.15s ease,
+        transform  0.08s ease,
+        box-shadow 0.15s ease;
+    }
+
+    /* Subtle press animation on any button click */
+    button:active {
+      transform: scale(0.95);
+    }
+
+    /* Keyboard-focus ring (accessibility) */
+    button:focus-visible {
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.4);
+    }
+
+    /*
+      ── Digit Buttons (0-9 and .) ────────────────────────────────────
+      Mid-dark background, light text.
+    */
+    button.digit {
+      background: #2d2d2d;
+      color: #fff;
+    }
+    button.digit:hover  { background: #3a3a3a; }
+    button.digit:active { background: #444; }
+
+    /*
+      ── Function Buttons (AC, +/−, %) ───────────────────────────────
+      Slightly lighter than digits to visually separate them as
+      "meta" operations.
+    */
+    button.function {
+      background: #505050;
+      color: #fff;
+    }
+    button.function:hover  { background: #606060; }
+    button.function:active { background: #707070; }
+
+    /*
+      ── Operator Buttons (÷, ×, −, +) ───────────────────────────────
+      Orange accent colour — a classic calculator convention.
+    */
+    button.operator {
+      background: #e8831a;
+      color: #fff;
+    }
+    button.operator:hover  { background: #f0941f; }
+    button.operator:active { background: #d4751a; }
+
+    /* Highlight the last-pressed operator so the user knows it is "active" */
+    button.operator.active {
+      background: #fff;
+      color: #e8831a;
+    }
+
+    /*
+      ── Equals Button (=) ────────────────────────────────────────────
+      Same orange as operators but spans the full height of two rows
+      (handled by grid-row: span 2 in the HTML).
+    */
+    button.equals {
+      background: #e8831a;
+      color: #fff;
+      grid-row: span 2;                  /* tall button spanning rows 4-5 */
+      height: 100%;                      /* fill the spanned area */
+    }
+    button.equals:hover  { background: #f0941f; }
+    button.equals:active { background: #d4751a; }
+
+    /*
+      ── Zero Button (0) ──────────────────────────────────────────────
+      Spans two columns so it matches the physical width of two normal
+      buttons. Left-align the label to mimic physical calculators.
+    */
+    button.zero {
+      background: #2d2d2d;
+      color: #fff;
+      grid-column: span 2;              /* wide button spanning columns 1-2 */
+      text-align: left;
+      padding-left: 24px;
+    }
+    button.zero:hover  { background: #3a3a3a; }
+    button.zero:active { background: #444; }
+
+    /*
+      ── Error State ──────────────────────────────────────────────────
+      When an error (e.g. division by zero) occurs, the display text
+      turns red to signal a problem clearly.
+    */
+    .display.error .current {
+      color: #ff6b6b;
+    }
+  </style>
+</head>
+
+<body>
+  <!--
+    ═══════════════════════════════════════════════════════════════
+    HTML STRUCTURE
+    ═══════════════════════════════════════════════════════════════
+    The entire calculator UI is one <div class="calculator"> that
+    contains:
+      1. A .display section  – shows expression history + current value
+      2. A .buttons section  – 4×5 grid of <button> elements
+
+    Each button has:
+      • A data-action attribute that JavaScript reads to decide what to do
+      • A semantic class (digit / function / operator / equals / zero)
+        that controls its appearance via CSS above
+  -->
+
+  <div class="calculator" id="calculator" role="application" aria-label="Calculator">
+
+    <!-- ── Display ────────────────────────────────────────────── -->
+    <div class="display" id="display" aria-live="polite">
+      <!--
+        .expression: shows the accumulated expression string, e.g. "12 + 3 ×"
+        It is hidden (opacity 0) when empty so it still takes up space
+        and the layout does not jump.
+      -->
+      <div class="expression" id="expression" aria-label="Expression"></div>
+
+      <!--
+        .current: shows the number currently being entered or the result
+        after pressing =. Default value is "0".
+      -->
+      <div class="current" id="current" aria-label="Current value">0</div>
+    </div>
+
+    <!-- ── Button Grid ────────────────────────────────────────── -->
+    <div class="buttons">
+
+      <!-- Row 1: Clear, Toggle sign, Percentage, Divide -->
+      <!--
+        AC (All Clear) resets the entire calculator state to zero.
+        data-action="clear" is handled by the clearAll() function.
+      -->
+      <button class="function" data-action="clear"   aria-label="All clear">AC</button>
+      <!--
+        +/− toggles the sign of the currently displayed number.
+        data-action="toggle-sign" → handled by toggleSign().
+      -->
+      <button class="function" data-action="toggle-sign" aria-label="Toggle sign">+/−</button>
+      <!--
+        % converts the current number to a percentage (divides by 100).
+        data-action="percent" → handled by applyPercent().
+      -->
+      <button class="function" data-action="percent"     aria-label="Percent">%</button>
+      <!--
+        ÷ is the division operator.
+        data-action="operator" + data-value="÷" → handled by chooseOperator().
+      -->
+      <button class="operator" data-action="operator" data-value="÷" aria-label="Divide">÷</button>
+
+      <!-- Row 2: 7, 8, 9, Multiply -->
+      <button class="digit" data-action="digit" data-value="7" aria-label="7">7</button>
+      <button class="digit" data-action="digit" data-value="8" aria-label="8">8</button>
+      <button class="digit" data-action="digit" data-value="9" aria-label="9">9</button>
+      <button class="operator" data-action="operator" data-value="×" aria-label="Multiply">×</button>
+
+      <!-- Row 3: 4, 5, 6, Subtract -->
+      <button class="digit" data-action="digit" data-value="4" aria-label="4">4</button>
+      <button class="digit" data-action="digit" data-value="5" aria-label="5">5</button>
+      <button class="digit" data-action="digit" data-value="6" aria-label="6">6</button>
+      <button class="operator" data-action="operator" data-value="−" aria-label="Subtract">−</button>
+
+      <!-- Row 4: 1, 2, 3, Equals (tall – spans rows 4 & 5) -->
+      <button class="digit" data-action="digit" data-value="1" aria-label="1">1</button>
+      <button class="digit" data-action="digit" data-value="2" aria-label="2">2</button>
+      <button class="digit" data-action="digit" data-value="3" aria-label="3">3</button>
+      <!--
+        = spans two rows (grid-row: span 2 in CSS) so it is physically
+        taller than the other buttons — exactly like a real calculator.
+        data-action="equals" → handled by computeResult().
+      -->
+      <button class="equals" data-action="equals" aria-label="Equals">=</button>
+
+      <!-- Row 5: 0 (wide), Decimal -->
+      <!--
+        0 spans two columns (grid-column: span 2 in CSS) to match the
+        wide zero key found on physical calculators.
+      -->
+      <button class="zero digit" data-action="digit" data-value="0" aria-label="0">0</button>
+      <!--
+        . adds a decimal point. The JavaScript prevents adding more than
+        one decimal point to the same number.
+      -->
+      <button class="digit" data-action="decimal" aria-label="Decimal point">.</button>
+      <!--
+        NOTE: the 4th column of row 5 is already filled by the tall = button.
+      -->
+    </div><!-- /.buttons -->
+  </div><!-- /.calculator -->
+
+  <!-- ─── JavaScript ────────────────────────────────────────────────── -->
+  <script>
+    /*
+      ════════════════════════════════════════════════════════════════
+      CALCULATOR LOGIC
+      ════════════════════════════════════════════════════════════════
+
+      The entire state of the calculator is held in a plain JavaScript
+      object called `state`. All functions read from and write to this
+      object — there are no global loose variables.
+
+      STATE PROPERTIES
+      ────────────────
+        currentInput  (string)  – The digit(s) the user is currently typing.
+                                  Starts as "0".
+        previousInput (string)  – The left-hand operand stored after the user
+                                  presses an operator button.
+        operator      (string)  – The pending operator symbol: "+", "−", "×",
+                                  "÷", or "" when none is pending.
+        waitingForSecond (bool) – True immediately after an operator is pressed.
+                                  The next digit press starts a fresh number
+                                  instead of appending to currentInput.
+        justComputed  (bool)    – True immediately after = is pressed.
+                                  Pressing a digit after = starts a fresh
+                                  calculation; pressing an operator chains.
+    */
+    const state = {
+      currentInput:     "0",
+      previousInput:    "",
+      operator:         "",
+      waitingForSecond: false,
+      justComputed:     false,
+    };
+
+    /*
+      ── DOM References ───────────────────────────────────────────────
+      Cache the display elements once so we do not query the DOM on
+      every keystroke.
+    */
+    const displayEl    = document.getElementById("display");
+    const expressionEl = document.getElementById("expression");
+    const currentEl    = document.getElementById("current");
+
+    /*
+      ════════════════════════════════════════════════════════════════
+      DISPLAY HELPERS
+      ════════════════════════════════════════════════════════════════
+    */
+
+    /**
+     * updateDisplay()
+     * ───────────────
+     * Writes the current state values back to the DOM.
+     * Call this at the end of every handler function.
+     *
+     * The expression line shows something like "12 + 3 ×" — whatever
+     * is in the expression buffer — or is blank when idle.
+     *
+     * The current-value line shows state.currentInput formatted with
+     * at most 10 significant digits to avoid overflow.
+     */
+    function updateDisplay() {
+      currentEl.textContent = formatNumber(state.currentInput);
+
+      /* Build the expression hint string */
+      if (state.operator) {
+        expressionEl.textContent = `${formatNumber(state.previousInput)} ${state.operator}`;
+      } else {
+        expressionEl.textContent = "";
+      }
+    }
+
+    /**
+     * formatNumber(value)
+     * ────────────────────
+     * Converts an internal string value (e.g. "3.141592653589793") into
+     * a human-readable string with a cap of 10 significant digits.
+     *
+     * Special cases:
+     *   "Error" → returned as-is (triggers the red error style)
+     *   Non-finite (NaN, Infinity) → returns "Error"
+     */
+    function formatNumber(value) {
+      if (value === "Error") return value;
+
+      const num = parseFloat(value);
+
+      /* Guard: catch NaN or Infinity before trying to format */
+      if (!isFinite(num)) return "Error";
+
+      /* If the number has more than 10 significant digits, shorten it */
+      const formatted = parseFloat(num.toPrecision(10)).toString();
+
+      return formatted;
+    }
+
+    /**
+     * setError()
+     * ──────────
+     * Puts the calculator into an error state. Shows "Error" in red,
+     * resets all internal state so the next keypress starts fresh.
+     */
+    function setError() {
+      state.currentInput     = "Error";
+      state.previousInput    = "";
+      state.operator         = "";
+      state.waitingForSecond = false;
+      state.justComputed     = false;
+
+      /* Add the CSS error class to turn the display text red */
+      displayEl.classList.add("error");
+      updateDisplay();
+    }
+
+    /*
+      ════════════════════════════════════════════════════════════════
+      ACTION HANDLERS
+      ════════════════════════════════════════════════════════════════
+      One function per logical action.  Each ends with updateDisplay().
+    */
+
+    /**
+     * inputDigit(digit)
+     * ─────────────────
+     * Called whenever a digit button (0–9) is pressed.
+     *
+     * Behaviour:
+     *   • If in error state → start fresh with the pressed digit.
+     *   • If waitingForSecond is true (operator was just pressed) →
+     *       replace currentInput with the pressed digit, clear flag.
+     *   • If justComputed is true (= was just pressed) →
+     *       same as above; start a brand-new number.
+     *   • Otherwise → append the digit to currentInput.
+     *
+     * Guard: limit the input length to 12 digits to prevent display
+     * overflow. (The display can scroll, but 12 is a sane cap.)
+     */
+    function inputDigit(digit) {
+      /* Clear error on new input */
+      if (state.currentInput === "Error") {
+        displayEl.classList.remove("error");
+        state.currentInput     = digit;
+        state.previousInput    = "";
+        state.operator         = "";
+        state.waitingForSecond = false;
+        state.justComputed     = false;
+        updateDisplay();
+        return;
+      }
+
+      if (state.waitingForSecond) {
+        /* Fresh number after operator press */
+        state.currentInput     = digit;
+        state.waitingForSecond = false;
+      } else if (state.justComputed) {
+        /* Fresh number after = press */
+        state.currentInput  = digit;
+        state.justComputed  = false;
+      } else {
+        /* Append digit — but cap at 12 characters */
+        if (state.currentInput.length >= 12) return;
+
+        /* Avoid leading zeros: "0" + "5" → "5", not "05" */
+        if (state.currentInput === "0" && digit !== ".") {
+          state.currentInput = digit;
+        } else {
+          state.currentInput += digit;
+        }
+      }
+
+      updateDisplay();
+    }
+
+    /**
+     * inputDecimal()
+     * ──────────────
+     * Adds a decimal point to the current input if not already present.
+     *
+     * Edge case: if the user presses "." right after an operator (or at
+     * the very start), we prepend "0" so the display shows "0." instead
+     * of just ".".
+     */
+    function inputDecimal() {
+      if (state.currentInput === "Error") return;
+
+      /* After operator press or = result, start "0." */
+      if (state.waitingForSecond || state.justComputed) {
+        state.currentInput     = "0.";
+        state.waitingForSecond = false;
+        state.justComputed     = false;
+        updateDisplay();
+        return;
+      }
+
+      /* Only add a decimal if there isn't one already */
+      if (!state.currentInput.includes(".")) {
+        state.currentInput += ".";
+        updateDisplay();
+      }
+    }
+
+    /**
+     * chooseOperator(op)
+     * ───────────────────
+     * Called when +, −, ×, or ÷ is pressed.
+     *
+     * Behaviour:
+     *   • If a previous operator is already pending AND the user has
+     *     typed a second number → evaluate that pending operation first
+     *     (chained calculation), then store the new operator.
+     *   • Otherwise, just store currentInput as previousInput and record
+     *     the new operator.
+     *   • Set waitingForSecond = true so the next digit starts fresh.
+     *
+     * This enables natural chaining: 3 + 4 × 2 = 14 (not 10), because
+     * the "3 + 4" is evaluated when × is pressed, giving 7, and then
+     * "7 × 2" is evaluated when = is pressed.
+     */
+    function chooseOperator(op) {
+      if (state.currentInput === "Error") return;
+
+      if (state.operator && !state.waitingForSecond) {
+        /* Evaluate the pending operation before recording the new one */
+        computeResult(/* keepOperator = */ true);
+        /* computeResult sets justComputed = true; we clear it here */
+        state.justComputed = false;
+      }
+
+      state.previousInput    = state.currentInput;
+      state.operator         = op;
+      state.waitingForSecond = true;
+
+      /* Highlight the active operator button */
+      highlightOperator(op);
+
+      updateDisplay();
+    }
+
+    /**
+     * computeResult(keepOperator)
+     * ────────────────────────────
+     * Performs the arithmetic for the pending operator.
+     *
+     * @param {boolean} keepOperator  When true (called from chooseOperator
+     *   for chaining), the operator state is NOT fully cleared — the
+     *   caller will set new operator immediately after.
+     *
+     * Guards:
+     *   • Division by zero → setError()
+     *   • Non-finite result → setError()
+     */
+    function computeResult(keepOperator = false) {
+      if (!state.operator || state.waitingForSecond) return;
+
+      const prev = parseFloat(state.previousInput);
+      const curr = parseFloat(state.currentInput);
+
+      let result;
+
+      /* Perform the chosen operation */
+      switch (state.operator) {
+        case "+": result = prev + curr; break;
+        case "−": result = prev - curr; break;
+        case "×": result = prev * curr; break;
+        case "÷":
+          /* Guard: division by zero is undefined */
+          if (curr === 0) { setError(); return; }
+          result = prev / curr;
+          break;
+        default:
+          return; /* unknown operator — do nothing */
+      }
+
+      /* Guard: catch floating-point pathologies */
+      if (!isFinite(result)) { setError(); return; }
+
+      state.currentInput  = String(result);
+      state.justComputed  = !keepOperator;
+
+      if (!keepOperator) {
+        state.previousInput = "";
+        state.operator      = "";
+        clearOperatorHighlight();
+      }
+
+      updateDisplay();
+    }
+
+    /**
+     * clearAll()
+     * ──────────
+     * AC — resets every piece of state back to factory defaults.
+     * This is the "nuclear option" that always gets you out of any
+     * weird state.
+     */
+    function clearAll() {
+      state.currentInput     = "0";
+      state.previousInput    = "";
+      state.operator         = "";
+      state.waitingForSecond = false;
+      state.justComputed     = false;
+
+      displayEl.classList.remove("error");
+      clearOperatorHighlight();
+      updateDisplay();
+    }
+
+    /**
+     * toggleSign()
+     * ────────────
+     * +/− — multiplies currentInput by −1.
+     * Has no effect on "0" (−0 is meaningless here).
+     */
+    function toggleSign() {
+      if (state.currentInput === "Error" || state.currentInput === "0") return;
+
+      const num = parseFloat(state.currentInput);
+      state.currentInput = String(num * -1);
+      updateDisplay();
+    }
+
+    /**
+     * applyPercent()
+     * ──────────────
+     * % — divides currentInput by 100.
+     * Useful for quick percentage calculations, e.g. "200 × 15 %" → 30.
+     */
+    function applyPercent() {
+      if (state.currentInput === "Error") return;
+
+      const num = parseFloat(state.currentInput);
+      state.currentInput = String(num / 100);
+      updateDisplay();
+    }
+
+    /*
+      ════════════════════════════════════════════════════════════════
+      OPERATOR BUTTON HIGHLIGHT HELPERS
+      ════════════════════════════════════════════════════════════════
+      These functions add / remove the `.active` CSS class on operator
+      buttons to give the user visual feedback on which operator is
+      currently pending.
+    */
+
+    /**
+     * highlightOperator(op)
+     * ──────────────────────
+     * Adds `.active` to the button whose data-value matches `op`,
+     * and removes `.active` from all others.
+     */
+    function highlightOperator(op) {
+      document.querySelectorAll("button.operator").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.value === op);
+      });
+    }
+
+    /**
+     * clearOperatorHighlight()
+     * ─────────────────────────
+     * Removes `.active` from every operator button.
+     * Called after = is pressed or on AC.
+     */
+    function clearOperatorHighlight() {
+      document.querySelectorAll("button.operator").forEach(btn => {
+        btn.classList.remove("active");
+      });
+    }
+
+    /*
+      ════════════════════════════════════════════════════════════════
+      EVENT WIRING — MOUSE / TOUCH
+      ════════════════════════════════════════════════════════════════
+      A single event listener on the .buttons container handles all
+      button clicks via event delegation. This is more efficient than
+      attaching one listener per button.
+
+      The `data-action` attribute on each button tells us what to do;
+      `data-value` carries the operand or operator character.
+    */
+    document.querySelector(".buttons").addEventListener("click", function(event) {
+      /* Walk up from the click target until we find a <button> */
+      const button = event.target.closest("button");
+      if (!button) return; /* click landed on gap between buttons */
+
+      const action = button.dataset.action;
+      const value  = button.dataset.value;
+
+      switch (action) {
+        case "digit":       inputDigit(value);     break;
+        case "decimal":     inputDecimal();         break;
+        case "operator":    chooseOperator(value);  break;
+        case "equals":      computeResult();        break;
+        case "clear":       clearAll();             break;
+        case "toggle-sign": toggleSign();           break;
+        case "percent":     applyPercent();         break;
+        default:
+          console.warn(`Unknown action: ${action}`);
+      }
+    });
+
+    /*
+      ════════════════════════════════════════════════════════════════
+      EVENT WIRING — KEYBOARD
+      ════════════════════════════════════════════════════════════════
+      The calculator can also be operated entirely from the keyboard.
+
+      Key mapping:
+        0-9          → inputDigit
+        .            → inputDecimal
+        + - * /      → chooseOperator (mapped to our symbol set)
+        Enter or =   → computeResult
+        Backspace    → (AC shortcut; removes last digit in future versions)
+        Escape       → clearAll
+        %            → applyPercent
+    */
+    document.addEventListener("keydown", function(event) {
+      /* Prevent browser shortcuts (e.g. / opening the find bar in Firefox) */
+      if (["/", "*", "+", "-", "=", "Enter"].includes(event.key)) {
+        event.preventDefault();
+      }
+
+      const key = event.key;
+
+      if (/^[0-9]$/.test(key)) {
+        inputDigit(key);
+        return;
+      }
+
+      switch (key) {
+        case ".":         inputDecimal();      break;
+        case "+":         chooseOperator("+"); break;
+        case "-":         chooseOperator("−"); break;  /* hyphen-minus → mapped to "−" (U+2212) */
+        case "*":         chooseOperator("×"); break;
+        case "/":         chooseOperator("÷"); break;
+        case "Enter":
+        case "=":         computeResult();     break;
+        case "Backspace": clearAll();          break;  /* simple: treat as AC */
+        case "Escape":    clearAll();          break;
+        case "%":         applyPercent();      break;
+        default:          break;               /* ignore unrecognised keys */
+      }
+    });
+
+    /*
+      ════════════════════════════════════════════════════════════════
+      INITIALISATION
+      ════════════════════════════════════════════════════════════════
+      Render the initial state (display "0") when the page loads.
+    */
+    updateDisplay();
+
+  </script>
+</body>
+</html>
